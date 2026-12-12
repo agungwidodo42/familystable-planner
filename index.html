@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FamilyStable Planner — plan this month's family support</title>
+<meta name="description" content="A gentle planner that turns a monthly family need in rupiah into a clear USDC or SOL target and a weekly savings pace, using live CoinGecko prices and read-only Solana balance checks.">
+<style>
+  :root{
+    --bg:#fff8f0; --card:#ffffff; --ink:#2d2118; --muted:#7a6a5c;
+    --accent:#c96f2e; --accent-soft:#fdeeda; --green:#2e7d4f; --green-soft:#e6f4ec;
+    --amber:#9a6a00; --amber-soft:#fff3d6; --line:#f0e2d4; --radius:18px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  main{max-width:880px;margin:0 auto;padding:20px 16px 40px}
+  header{padding:26px 4px 8px;display:grid;gap:8px}
+  @media(min-width:760px){header{grid-template-columns:1.35fr .85fr;align-items:center}}
+  .eyebrow{color:var(--accent);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:.78rem}
+  h1{font-size:clamp(1.9rem,5vw,2.7rem);line-height:1.12;margin:.35rem 0 .5rem}
+  .lede{color:var(--muted);max-width:36rem;margin:0}
+  .hero-art{width:100%;max-width:230px;justify-self:center}
+  @media(min-width:760px){.hero-art{max-width:340px}}
+  .grid{display:grid;gap:16px;margin-top:20px}
+  @media(min-width:760px){.grid{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:0 6px 24px rgba(120,72,20,.06);animation:rise .5s ease both}
+  .card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}.card:nth-child(4){animation-delay:.18s}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media(prefers-reduced-motion:reduce){.card{animation:none}.bar>div{transition:none}}
+  .card h2{margin:0 0 4px;font-size:1.12rem}
+  .card p.hint{margin:0 0 14px;color:var(--muted);font-size:.92rem}
+  label{display:block;font-weight:600;font-size:.92rem;margin:14px 0 6px}
+  label:first-of-type{margin-top:0}
+  input[type=number],input[type=date],input[type=text],input[type=password],select{
+    width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fffdfa;color:var(--ink)}
+  input:focus,select:focus{outline:3px solid var(--accent-soft);border-color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:1 1 160px}
+  button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 18px;cursor:pointer;background:var(--accent);color:#fff;transition:transform .15s ease,opacity .15s ease}
+  button:hover:not(:disabled){transform:translateY(-1px)}
+  button.secondary{background:var(--accent-soft);color:var(--accent)}
+  button:disabled{opacity:.55;cursor:wait}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .chip{flex:0 0 auto;padding:7px 14px;font-size:.88rem;background:#fffdfa;color:var(--accent);border:1.5px solid var(--line)}
+  .chip:hover{border-color:var(--accent)}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:700}
+  .badge.live{background:var(--green-soft);color:var(--green)}
+  .badge.demo{background:var(--amber-soft);color:var(--amber)}
+  .price{font-size:1.35rem;font-weight:800;margin:6px 0 2px}
+  .small{font-size:.88rem;color:var(--muted)}
+  .verdict{font-size:1.35rem;font-weight:800;line-height:1.3;margin:4px 0 12px}
+  .bar{height:16px;background:var(--accent-soft);border-radius:999px;overflow:hidden}
+  .bar>div{height:100%;background:linear-gradient(90deg,#e08a3c,var(--green));border-radius:999px;transition:width .5s ease;width:0%}
+  .pace{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--green-soft);color:#1e5c38;font-size:1.02rem}
+  .pace strong{font-size:1.12rem}
+  .pace.warn{background:var(--amber-soft);color:var(--amber)}
+  dl.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0 0}
+  dl.stats div{background:#fffdfa;border:1px solid var(--line);border-radius:14px;padding:12px}
+  dt{font-size:.82rem;color:var(--muted);font-weight:600}
+  dd{margin:2px 0 0;font-weight:800;font-size:1.05rem;word-break:break-word}
+  .compare{display:grid;gap:12px;margin-top:10px}
+  @media(min-width:640px){.compare{grid-template-columns:1fr 1fr}}
+  .compare .option{border:1.5px solid var(--line);border-radius:14px;padding:14px;background:#fffdfa}
+  .compare .option.chosen{border-color:var(--accent);background:var(--accent-soft)}
+  .compare h4{margin:0 0 2px;font-size:1.05rem}
+  .compare .target{font-size:1.25rem;font-weight:800;margin:4px 0}
+  .compare button{width:100%;margin-top:10px;padding:10px 14px}
+  table{width:100%;border-collapse:collapse;font-size:.95rem}
+  th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:.85rem}
+  tr.now td{font-weight:800;background:var(--accent-soft)}
+  .msg{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:.92rem;display:none}
+  .msg.show{display:block}
+  .msg.ok{background:var(--green-soft);color:var(--green)}
+  .msg.warn{background:var(--amber-soft);color:var(--amber)}
+  details{margin-top:14px}
+  summary{cursor:pointer;font-weight:700;color:var(--accent)}
+  .bd-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .bd-grid label{margin:0}
+  .spark-wrap{margin-top:14px}
+  .spark-wrap svg{width:100%;height:64px;display:block}
+  footer{margin-top:28px;color:var(--muted);font-size:.88rem;text-align:center;padding:0 12px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="eyebrow">FamilyStable Planner</div>
+      <h1>Plan this month's support for your family, calmly.</h1>
+      <p class="lede">Tell us what your parents need each month in rupiah. We'll show — in plain language — how much USDC or SOL covers it, how close you already are, and how much to set aside each week. No trading, no promises: just a clear plan.</p>
+    </div>
+    <svg class="hero-art" viewBox="0 0 320 220" role="img" aria-label="Illustration of a family home under a warm sun">
+      <circle cx="258" cy="46" r="30" fill="#f6c177"/>
+      <circle cx="258" cy="46" r="42" fill="#f6c177" opacity=".25"/>
+      <path d="M40 190 Q160 150 300 190 L300 220 L40 220 Z" fill="#e6f4ec"/>
+      <path d="M70 118 L160 52 L250 118" fill="none" stroke="#c96f2e" stroke-width="10" stroke-linecap="round"/>
+      <rect x="92" y="112" width="136" height="78" rx="8" fill="#ffffff" stroke="#f0e2d4" stroke-width="3"/>
+      <rect x="146" y="146" width="28" height="44" rx="6" fill="#c96f2e"/>
+      <circle cx="118" cy="140" r="11" fill="#2e7d4f"/><rect x="110" y="152" width="16" height="30" rx="7" fill="#2e7d4f"/>
+      <circle cx="202" cy="140" r="11" fill="#e08a3c"/><rect x="194" y="152" width="16" height="30" rx="7" fill="#e08a3c"/>
+      <path d="M160 96 c-6-10-24-6-24 5 0 9 12 14 24 22 12-8 24-13 24-22 0-11-18-15-24-5z" fill="#d64550"/>
+    </svg>
+  </header>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="plan-h">
+      <h2 id="plan-h">1 · Your monthly plan</h2>
+      <p class="hint">Saved only in this browser, on this device.</p>
+
+      <label for="need">Monthly family need (IDR)</label>
+      <input id="need" type="number" min="0" step="50000" value="3000000" inputmode="numeric">
+      <div class="chips" aria-label="Quick amounts">
+        <button type="button" class="chip" data-need="1500000">Rp1.5M</button>
+        <button type="button" class="chip" data-need="3000000">Rp3M</button>
+        <button type="button" class="chip" data-need="5000000">Rp5M</button>
+      </div>
+
+      <details id="breakdown-box">
+        <summary>Build it from parts (medicine, groceries…)</summary>
+        <div class="bd-grid">
+          <label>Medicine &amp; care (IDR)<input id="bd-medicine" type="number" min="0" step="50000" value="0" inputmode="numeric"></label>
+          <label>Groceries (IDR)<input id="bd-groceries" type="number" min="0" step="50000" value="0" inputmode="numeric"></label>
+          <label>Utilities &amp; bills (IDR)<input id="bd-utilities" type="number" min="0" step="50000" value="0" inputmode="numeric"></label>
+          <label>Other (IDR)<input id="bd-other" type="number" min="0" step="50000" value="0" inputmode="numeric"></label>
+        </div>
+        <p class="small" id="bd-total">Add the parts and the monthly need above updates to match.</p>
+      </details>
+
+      <label for="due">Due date</label>
+      <input id="due" type="date">
+
+      <label for="token">Save in</label>
+      <select id="token">
+        <option value="usd-coin" selected>USDC — steadier, follows the US dollar</option>
+        <option value="solana">SOL — Solana's token, price moves more</option>
+      </select>
+
+      <label for="held">Already set aside (<span id="held-symbol">USDC</span>)</label>
+      <input id="held" type="number" min="0" step="any" value="0" inputmode="decimal">
+
+      <label for="buffer">Safety buffer: <span id="buffer-label">7%</span></label>
+      <input id="buffer" type="range" min="0" max="15" step="1" value="7">
+      <p class="small">A little extra, so a small price dip doesn't leave your family short.</p>
+    </section>
+
+    <section class="card" aria-labelledby="price-h">
+      <h2 id="price-h">2 · Today's price</h2>
+      <p class="hint">Live prices from CoinGecko, when available.</p>
+      <span id="price-badge" class="badge demo">Loading price…</span>
+      <div class="price" id="price-main">—</div>
+      <div class="small" id="price-sub">Fetching the latest rate…</div>
+
+      <div class="spark-wrap">
+        <div class="small" id="spark-label">Last 7 days</div>
+        <svg id="spark" viewBox="0 0 260 64" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="small" id="spark-note">Loading 7-day price history from CoinGecko…</div>
+      </div>
+
+      <div class="row" style="margin-top:14px">
+        <button id="refresh" type="button" class="secondary">Refresh price</button>
+      </div>
+      <details>
+        <summary>Have a CoinGecko API key? (optional)</summary>
+        <p class="small">Paste your own key to reduce rate limits. It is stored only in this browser's local storage and sent only to CoinGecko. Never share a key publicly.</p>
+        <label for="apikey">CoinGecko API key</label>
+        <input id="apikey" type="password" autocomplete="off" placeholder="CG-…">
+      </details>
+    </section>
+
+    <section class="card wide" aria-labelledby="result-h">
+      <h2 id="result-h">3 · Where you stand</h2>
+      <p class="verdict" id="verdict">Enter your monthly need to see your plan.</p>
+      <div class="bar" role="progressbar" aria-label="Coverage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar-wrap"><div id="bar"></div></div>
+      <div class="pace" id="pace" hidden></div>
+      <dl class="stats">
+        <div><dt>Target (incl. buffer)</dt><dd id="stat-needed">—</dd></div>
+        <div><dt>Value already set aside</dt><dd id="stat-held-value">—</dd></div>
+        <div><dt id="stat-gap-label">Still to save</dt><dd id="stat-gap">—</dd></div>
+        <div><dt>That is, in rupiah</dt><dd id="stat-gap-idr">—</dd></div>
+      </dl>
+
+      <h3 style="margin:24px 0 2px">USDC or SOL — side by side</h3>
+      <p class="small" style="margin:0">Same family need, same buffer. “Still to save” counts the rupiah value you already set aside, converted at each price.</p>
+      <div class="compare" id="compare"></div>
+
+      <h3 style="margin:22px 0 6px">If the price moves before the due date</h3>
+      <table>
+        <thead><tr><th>Scenario</th><th>Price</th><th>Target needed</th></tr></thead>
+        <tbody id="scenarios"></tbody>
+      </table>
+      <p class="small">USDC usually moves little against the rupiah. SOL can move a lot in either direction — the buffer helps, but it cannot remove that risk.</p>
+
+      <div class="row" style="margin-top:16px">
+        <button id="copy" type="button">Copy my plan summary</button>
+        <button id="share-png" type="button" class="secondary">Download share card (PNG)</button>
+        <button id="copy-link" type="button" class="secondary">Copy plan link</button>
+        <button id="ics" type="button" class="secondary">Due-date reminder (.ics)</button>
+      </div>
+      <div class="msg" id="share-msg" role="status"></div>
+    </section>
+
+    <section class="card wide" aria-labelledby="sol-h">
+      <h2 id="sol-h">Check a Solana wallet (read-only)</h2>
+      <p class="hint">Paste a public Solana address to see its SOL and USDC balances. This only <strong>reads</strong> public balances — it never asks you to sign anything and cannot move funds.</p>
+      <label for="sol-address">Solana address</label>
+      <input id="sol-address" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. 7xKz… (32–44 characters)">
+      <div class="row" style="margin-top:12px">
+        <button id="sol-check" type="button" class="secondary">Check balances</button>
+        <button id="sol-use" type="button" disabled>Use balance as “already set aside”</button>
+      </div>
+      <div class="msg" id="sol-msg" role="status"></div>
+    </section>
+  </div>
+
+  <footer>
+    Data by CoinGecko. Planning tool only — no custody, no transactions, not financial advice.<br>
+    Prices can change; a plan is not a guarantee. Only set aside what your family budget can truly spare.
+  </footer>
+</main>
+
+<script type="module">
+import { neededTokens, heldValueIdr, gap, progress, scenarios, verdict,
+         breakdownTotal, savingsPlan, compareTokens, sparklinePoints, parseTokenBalance } from './logic.mjs';
+
+const $ = (id) => document.getElementById(id);
+const DEMO = {
+  'usd-coin': { idr: 16700, usd: 1, change24h: null },
+  'solana':   { idr: 2100000, usd: 125.75, change24h: null },
+};
+const SYMBOL = { 'usd-coin': 'USDC', 'solana': 'SOL' };
+const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'; // Circle USDC on Solana mainnet
+const STORE_KEY = 'familystable-planner-v2';
+const KEY_STORE = 'familystable-coingecko-key';
+const BD_IDS = ['medicine', 'groceries', 'utilities', 'other'];
+
+let prices = { ...DEMO };
+let isLive = false;
+let lastBalances = null; // { sol, usdc } from read-only check
+const sparkCache = {};   // tokenId -> { series } | { error:true }
+
+const idrFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+const numFmt = (n, digits = 4) => Number(n).toLocaleString('en-US', { maximumFractionDigits: digits });
+const dateFmt = (iso) => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+function state() {
+  const bd = {};
+  for (const k of BD_IDS) bd[k] = Number($(`bd-${k}`).value) || 0;
+  return {
+    need: Number($('need').value) || 0,
+    due: $('due').value,
+    token: $('token').value,
+    held: Number($('held').value) || 0,
+    buffer: Number($('buffer').value) || 0,
+    bd,
+  };
+}
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state())); } catch {}
+}
+function restore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved) {
+      if (saved.need != null) $('need').value = saved.need;
+      if (saved.due) $('due').value = saved.due;
+      if (saved.token) $('token').value = saved.token;
+      if (saved.held != null) $('held').value = saved.held;
+      if (saved.buffer != null) $('buffer').value = saved.buffer;
+      if (saved.bd) for (const k of BD_IDS) if (saved.bd[k] != null) $(`bd-${k}`).value = saved.bd[k];
+    }
+    $('apikey').value = localStorage.getItem(KEY_STORE) || '';
+  } catch {}
+  // Shareable plan link: ?need=3000000&held=120&token=usd-coin&buffer=7&dueDays=21
+  const q = new URLSearchParams(location.search);
+  if (q.get('need')) $('need').value = q.get('need');
+  if (q.get('held')) $('held').value = q.get('held');
+  if (q.get('token') && SYMBOL[q.get('token')]) $('token').value = q.get('token');
+  if (q.get('buffer')) $('buffer').value = q.get('buffer');
+  if (q.get('due')) $('due').value = q.get('due');
+  if (q.get('dueDays')) {
+    const d = new Date(); d.setDate(d.getDate() + (Number(q.get('dueDays')) || 0));
+    $('due').value = d.toISOString().slice(0, 10);
+  }
+  if (BD_IDS.some((k) => Number($(`bd-${k}`).value) > 0)) $('breakdown-box').open = true;
+  if (!$('due').value) {
+    const d = new Date(); d.setDate(d.getDate() + 30);
+    $('due').value = d.toISOString().slice(0, 10);
+  }
+}
+
+function paceText(s, symbol, g) {
+  const plan = savingsPlan({ gapIdr: g.idr, gapTokens: g.tokens, dueDate: s.due });
+  if (!s.need) return null;
+  if (plan.status === 'covered') return { warn: false, html: `✅ <strong>Nothing more to save for this month.</strong> Your target is covered — anything extra is next month's head start.` };
+  if (plan.status === 'overdue') return { warn: true, html: `⏰ <strong>The due date has passed</strong> and ${idrFmt.format(Math.abs(g.idr))} is still to save. Pick a new due date to get a fresh weekly pace.` };
+  if (plan.status === 'due-today') return { warn: true, html: `📅 <strong>Due today:</strong> ${numFmt(Math.abs(g.tokens))} ${symbol} (${idrFmt.format(Math.abs(g.idr))}) is still to save.` };
+  if (plan.status === 'no-date') return { warn: true, html: `Pick a due date and we'll turn the gap into a weekly pace.` };
+  const weeks = plan.weeksLeft === 1 ? '1 week' : `${plan.weeksLeft} weeks`;
+  return { warn: false, html: `🌱 Save about <strong>${idrFmt.format(plan.perWeekIdr)} per week</strong> (≈ ${numFmt(plan.perWeekTokens)} ${symbol}) for ${weeks} — or ${idrFmt.format(plan.perDayIdr)} a day — to reach your target by ${dateFmt(s.due)} (${plan.daysLeft} days). At today's price; if the price moves, the pace changes.` };
+}
+
+function renderCompare(s) {
+  const heldIdr = heldValueIdr({ held: s.held, priceIdr: prices[s.token]?.idr || 0 });
+  const rows = compareTokens({
+    monthlyNeedIdr: s.need, bufferPct: s.buffer, heldValueIdrAmount: heldIdr,
+    prices: { 'usd-coin': prices['usd-coin']?.idr, solana: prices['solana']?.idr },
+  });
+  $('compare').innerHTML = rows.map((c) => `
+    <div class="option${c.id === s.token ? ' chosen' : ''}">
+      <h4>${c.symbol}${c.id === s.token ? ' · your pick' : ''}</h4>
+      <div class="small">${c.note}</div>
+      <div class="target">${c.needed ? `${numFmt(c.needed)} ${c.symbol}` : '—'}</div>
+      <div class="small">Target incl. ${s.buffer}% buffer at ${idrFmt.format(c.priceIdr)}${isLive ? '' : ' (demo rate)'}</div>
+      <div class="small">${c.covered ? 'Already covered by what you set aside.' : `Still to save: <strong>${numFmt(c.stillToSave)} ${c.symbol}</strong>`}</div>
+      <div class="small">If the price fell 10%, target grows by ${numFmt(c.extraIfDown10)} ${c.symbol}.</div>
+      <button type="button" class="${c.id === s.token ? '' : 'secondary'}" data-pick="${c.id}" ${c.id === s.token ? 'disabled' : ''}>${c.id === s.token ? `Planning with ${c.symbol}` : `Plan with ${c.symbol} instead`}</button>
+    </div>`).join('');
+}
+
+function renderSpark(s) {
+  const symbol = SYMBOL[s.token];
+  $('spark-label').textContent = `Last 7 days · 1 ${symbol} in rupiah`;
+  const entry = sparkCache[s.token];
+  const svg = $('spark');
+  if (!entry) {
+    svg.innerHTML = '';
+    $('spark-note').textContent = 'Loading 7-day price history from CoinGecko…';
+    return;
+  }
+  const spark = entry.series ? sparklinePoints(entry.series) : null;
+  if (!spark) {
+    svg.innerHTML = '';
+    $('spark-note').textContent = '7-day chart unavailable right now (CoinGecko rate limit or offline) — the plan above still uses the latest rate shown. Adding your own CoinGecko API key below usually fixes this.';
+    return;
+  }
+  const up = spark.changePct >= 0;
+  svg.innerHTML = `<polyline points="${spark.points}" fill="none" stroke="${up ? '#2e7d4f' : '#d64550'}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  $('spark-note').textContent = `7-day change: ${up ? '+' : ''}${spark.changePct.toFixed(2)}% · low ${idrFmt.format(spark.min)} · high ${idrFmt.format(spark.max)} · CoinGecko market_chart.`;
+}
+
+function render() {
+  const s = state();
+  const symbol = SYMBOL[s.token];
+  const price = prices[s.token]?.idr || 0;
+  $('held-symbol').textContent = symbol;
+  $('buffer-label').textContent = `${s.buffer}%`;
+  const bdTotal = breakdownTotal(s.bd);
+  $('bd-total').textContent = bdTotal > 0
+    ? `Parts add up to ${idrFmt.format(bdTotal)} — that's your monthly need above.`
+    : 'Add the parts and the monthly need above updates to match.';
+
+  const badge = $('price-badge');
+  badge.textContent = isLive ? 'Live · CoinGecko' : 'Demo rate — connect for live';
+  badge.className = `badge ${isLive ? 'live' : 'demo'}`;
+  $('price-main').textContent = price ? `1 ${symbol} ≈ ${idrFmt.format(price)}` : '—';
+  const change = prices[s.token]?.change24h;
+  $('price-sub').textContent = isLive
+    ? (change == null ? 'Live CoinGecko rate.' : `24h change: ${change >= 0 ? '+' : ''}${change.toFixed(2)}% · Live CoinGecko rate.`)
+    : 'Offline or rate-limited, so this is a clearly-labeled demo rate — not a live price. Refresh to try again.';
+
+  const needed = neededTokens({ monthlyNeedIdr: s.need, priceIdr: price, bufferPct: s.buffer });
+  const g = gap({ held: s.held, needed, priceIdr: price });
+  const p = progress({ held: s.held, needed });
+
+  $('verdict').textContent = verdict({ held: s.held, needed });
+  $('bar').style.width = `${p.barPct}%`;
+  $('bar-wrap').setAttribute('aria-valuenow', String(Math.round(p.barPct)));
+  const pace = paceText(s, symbol, g);
+  $('pace').hidden = !pace;
+  if (pace) { $('pace').innerHTML = pace.html; $('pace').className = `pace${pace.warn ? ' warn' : ''}`; }
+  $('stat-needed').textContent = needed ? `${numFmt(needed)} ${symbol}` : '—';
+  $('stat-held-value').textContent = idrFmt.format(heldValueIdr({ held: s.held, priceIdr: price }));
+  $('stat-gap-label').textContent = g.isSurplus ? 'Surplus beyond target' : 'Still to save';
+  $('stat-gap').textContent = needed ? `${numFmt(Math.abs(g.tokens))} ${symbol}` : '—';
+  $('stat-gap-idr').textContent = needed ? idrFmt.format(Math.abs(g.idr)) : '—';
+
+  renderCompare(s);
+  renderSpark(s);
+
+  $('scenarios').innerHTML = scenarios({ monthlyNeedIdr: s.need, priceIdr: price, bufferPct: s.buffer })
+    .map((sc) => `<tr${sc.changePct === 0 ? ' class="now"' : ''}><td>${sc.label}</td><td>${idrFmt.format(sc.priceIdr)}</td><td>${numFmt(sc.needed)} ${symbol}</td></tr>`)
+    .join('');
+
+  const useBtn = $('sol-use');
+  if (lastBalances) {
+    const amount = s.token === 'solana' ? lastBalances.sol : lastBalances.usdc;
+    useBtn.disabled = amount == null;
+    useBtn.textContent = amount == null
+      ? 'Use balance as “already set aside”'
+      : `Use ${numFmt(amount, 6)} ${symbol} as “already set aside”`;
+  } else {
+    useBtn.disabled = true;
+    useBtn.textContent = 'Use balance as “already set aside”';
+  }
+  save();
+  return { s, symbol, price, needed, g, p };
+}
+
+function cgHeaders() {
+  const headers = {};
+  const key = $('apikey').value.trim();
+  if (key) headers['x-cg-demo-api-key'] = key;
+  return headers;
+}
+
+async function fetchPrices() {
+  $('refresh').disabled = true;
+  try {
+    const url = 'https://api.coingecko.com/api/v3/simple/price?ids=usd-coin,solana&vs_currencies=idr,usd&include_24hr_change=true';
+    const res = await fetch(url, { headers: cgHeaders() });
+    if (!res.ok) throw new Error(`CoinGecko returned ${res.status}`);
+    const data = await res.json();
+    for (const id of Object.keys(DEMO)) {
+      if (data[id]?.idr) {
+        prices[id] = { idr: data[id].idr, usd: data[id].usd ?? null, change24h: data[id].idr_24h_change ?? null };
+      }
+    }
+    isLive = true;
+  } catch {
+    prices = { ...DEMO };
+    isLive = false;
+  } finally {
+    $('refresh').disabled = false;
+    render();
+  }
+  fetchSpark(state().token);
+}
+
+async function fetchSpark(tokenId) {
+  if (sparkCache[tokenId]?.series) { render(); return; }
+  try {
+    const url = `https://api.coingecko.com/api/v3/coins/${tokenId}/market_chart?vs_currency=idr&days=7`;
+    const res = await fetch(url, { headers: cgHeaders() });
+    if (!res.ok) throw new Error(`CoinGecko returned ${res.status}`);
+    const data = await res.json();
+    const raw = (data.prices || []).map((pt) => pt[1]).filter((v) => Number.isFinite(v));
+    if (raw.length < 2) throw new Error('No price history returned');
+    // Downsample to ~56 points so the mini chart stays smooth and light.
+    const step = Math.max(1, Math.floor(raw.length / 56));
+    const series = raw.filter((_, i) => i % step === 0 || i === raw.length - 1);
+    sparkCache[tokenId] = { series };
+  } catch {
+    sparkCache[tokenId] = { error: true }; // honest fallback, never a fake line
+  }
+  render();
+}
+
+function showMsg(id, text, kind) {
+  const el = $(id);
+  el.textContent = text;
+  el.className = `msg show ${kind}`;
+}
+
+function planLines() {
+  const { s, symbol, price, needed, g, p } = render();
+  const plan = savingsPlan({ gapIdr: g.idr, gapTokens: g.tokens, dueDate: s.due });
+  const bdTotal = breakdownTotal(s.bd);
+  const lines = [
+    'FamilyStable Planner — my monthly family plan',
+    `Monthly need: ${idrFmt.format(s.need)}${s.due ? ` · Due: ${dateFmt(s.due)}` : ''}`,
+  ];
+  if (bdTotal > 0) {
+    const parts = BD_IDS.filter((k) => s.bd[k] > 0).map((k) => `${k} ${idrFmt.format(s.bd[k])}`).join(' · ');
+    lines.push(`Breakdown: ${parts}`);
+  }
+  lines.push(
+    `Saving in: ${symbol} · Rate used: 1 ${symbol} ≈ ${idrFmt.format(price)} (${isLive ? 'live, CoinGecko' : 'demo rate — not live'})`,
+    `Safety buffer: ${s.buffer}%`,
+    `Target: ${numFmt(needed)} ${symbol}`,
+    `Already set aside: ${numFmt(s.held)} ${symbol} (${Math.round(p.pct)}% covered)`,
+    g.isSurplus
+      ? `Surplus beyond target: ${numFmt(Math.abs(g.tokens))} ${symbol} (${idrFmt.format(Math.abs(g.idr))})`
+      : `Still to save: ${numFmt(Math.abs(g.tokens))} ${symbol} (${idrFmt.format(Math.abs(g.idr))})`,
+  );
+  if (plan.status === 'on-track') {
+    lines.push(`Pace: about ${idrFmt.format(plan.perWeekIdr)} per week for ${plan.weeksLeft} week${plan.weeksLeft === 1 ? '' : 's'} to reach the target by ${dateFmt(s.due)}.`);
+  }
+  lines.push('Planning tool only — no custody, no transactions, not financial advice. Data by CoinGecko.');
+  return lines;
+}
+
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(planLines().join('\n'));
+    showMsg('share-msg', 'Plan summary copied — paste it anywhere to share or save it.', 'ok');
+  } catch {
+    showMsg('share-msg', 'Copy was blocked by the browser. Your plan is still saved on this device.', 'warn');
+  }
+});
+
+$('copy-link').addEventListener('click', async () => {
+  const s = state();
+  const q = new URLSearchParams({ need: s.need, held: s.held, token: s.token, buffer: s.buffer, due: s.due });
+  const link = `${location.origin}${location.pathname}?${q}`;
+  try {
+    await navigator.clipboard.writeText(link);
+    showMsg('share-msg', 'Plan link copied — anyone opening it sees this plan (amounts only, no wallet, no keys).', 'ok');
+  } catch {
+    showMsg('share-msg', 'Copy was blocked by the browser.', 'warn');
+  }
+});
+
+$('share-png').addEventListener('click', () => {
+  const { s, symbol, price, needed, g, p } = render();
+  const plan = savingsPlan({ gapIdr: g.idr, gapTokens: g.tokens, dueDate: s.due });
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200; canvas.height = 630;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff8f0'; ctx.fillRect(0, 0, 1200, 630);
+  ctx.fillStyle = '#c96f2e'; ctx.fillRect(0, 0, 1200, 14);
+  ctx.fillStyle = '#c96f2e'; ctx.font = '700 30px system-ui, sans-serif';
+  ctx.fillText('FAMILYSTABLE PLANNER', 64, 84);
+  ctx.fillStyle = '#2d2118'; ctx.font = '800 58px system-ui, sans-serif';
+  ctx.fillText(verdict({ held: s.held, needed }), 64, 158, 1072);
+  ctx.font = '400 34px system-ui, sans-serif'; ctx.fillStyle = '#7a6a5c';
+  ctx.fillText(`Monthly family need: ${idrFmt.format(s.need)} · Due ${dateFmt(s.due)}`, 64, 216, 1072);
+  ctx.fillText(`Target: ${numFmt(needed)} ${symbol} (incl. ${s.buffer}% buffer) · Set aside: ${numFmt(s.held)} ${symbol}`, 64, 268, 1072);
+  if (plan.status === 'on-track') {
+    ctx.fillStyle = '#2e7d4f'; ctx.font = '700 38px system-ui, sans-serif';
+    ctx.fillText(`Save about ${idrFmt.format(plan.perWeekIdr)} per week for ${plan.weeksLeft} weeks`, 64, 332, 1072);
+  }
+  // Coverage bar
+  ctx.fillStyle = '#fdeeda';
+  ctx.beginPath(); ctx.roundRect(64, 380, 1072, 44, 22); ctx.fill();
+  ctx.fillStyle = '#2e7d4f';
+  if (p.barPct > 0) { ctx.beginPath(); ctx.roundRect(64, 380, Math.max(44, 1072 * p.barPct / 100), 44, 22); ctx.fill(); }
+  ctx.fillStyle = '#2d2118'; ctx.font = '700 32px system-ui, sans-serif';
+  ctx.fillText(`${Math.round(p.pct)}% covered`, 64, 478);
+  ctx.font = '400 27px system-ui, sans-serif'; ctx.fillStyle = '#7a6a5c';
+  ctx.fillText(`Rate: 1 ${symbol} ≈ ${idrFmt.format(price)} (${isLive ? 'live, CoinGecko' : 'demo rate — not live'}) · ${new Date().toLocaleDateString('en-GB')}`, 64, 536, 1072);
+  ctx.fillText('Planning tool only — no custody, no transactions, not financial advice. Data by CoinGecko.', 64, 580, 1072);
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'familystable-plan.png';
+  a.click();
+  showMsg('share-msg', 'Share card downloaded — a PNG of your plan you can send to family.', 'ok');
+});
+
+$('ics').addEventListener('click', () => {
+  const s = state();
+  if (!s.due) { showMsg('share-msg', 'Pick a due date first, then download the reminder.', 'warn'); return; }
+  const stamp = s.due.replaceAll('-', '');
+  const ics = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FamilyStable Planner//EN',
+    'BEGIN:VEVENT',
+    `UID:familystable-${stamp}@planner`,
+    `DTSTART;VALUE=DATE:${stamp}`,
+    `SUMMARY:Family support due — ${idrFmt.format(s.need)}`,
+    'DESCRIPTION:Reminder from FamilyStable Planner. Planning tool only\\, not financial advice.',
+    'BEGIN:VALARM', 'TRIGGER:-P3D', 'ACTION:DISPLAY', 'DESCRIPTION:Family support is due in 3 days', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  a.download = 'familystable-reminder.ics';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showMsg('share-msg', 'Reminder downloaded — open the .ics file to add it to your calendar.', 'ok');
+});
+
+async function solRpc(method, params) {
+  const res = await fetch('https://api.mainnet-beta.solana.com', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message || 'Solana RPC error');
+  return data.result;
+}
+
+$('sol-check').addEventListener('click', async () => {
+  const address = $('sol-address').value.trim();
+  lastBalances = null;
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
+    showMsg('sol-msg', 'That does not look like a Solana address (32–44 base58 characters). Please check and try again.', 'warn');
+    render();
+    return;
+  }
+  $('sol-check').disabled = true;
+  showMsg('sol-msg', 'Reading the public balances…', 'warn');
+  try {
+    const [balanceResult, tokenResult] = await Promise.allSettled([
+      solRpc('getBalance', [address]),
+      solRpc('getTokenAccountsByOwner', [address, { mint: USDC_MINT }, { encoding: 'jsonParsed' }]),
+    ]);
+    if (balanceResult.status === 'rejected' && tokenResult.status === 'rejected') {
+      throw balanceResult.reason;
+    }
+    const sol = balanceResult.status === 'fulfilled' && typeof balanceResult.value?.value === 'number'
+      ? balanceResult.value.value / 1e9 : null;
+    const usdc = tokenResult.status === 'fulfilled' ? parseTokenBalance(tokenResult.value) : null;
+    lastBalances = { sol, usdc };
+    const solPrice = prices['solana']?.idr || 0;
+    const usdcPrice = prices['usd-coin']?.idr || 0;
+    const rateNote = isLive ? 'live CoinGecko rates' : 'demo rates';
+    const parts = [];
+    if (sol != null) parts.push(`${numFmt(sol, 6)} SOL ≈ ${idrFmt.format(sol * solPrice)}`);
+    if (usdc != null) parts.push(`${numFmt(usdc, 6)} USDC ≈ ${idrFmt.format(usdc * usdcPrice)}`);
+    showMsg('sol-msg',
+      `Balances: ${parts.join(' · ')} (${rateNote}). Read-only check — nothing was signed or moved.`,
+      'ok');
+  } catch (err) {
+    showMsg('sol-msg', `Could not read those balances (${err.message}). The public RPC may be busy — please try again in a moment.`, 'warn');
+  } finally {
+    $('sol-check').disabled = false;
+    render();
+  }
+});
+
+$('sol-use').addEventListener('click', () => {
+  if (!lastBalances) return;
+  const s = state();
+  const amount = s.token === 'solana' ? lastBalances.sol : lastBalances.usdc;
+  if (amount == null) return;
+  $('held').value = amount;
+  render();
+  showMsg('sol-msg', `Balance copied into “Already set aside” (${SYMBOL[s.token]}). Your plan above is updated.`, 'ok');
+});
+
+for (const id of ['need', 'due', 'token', 'held', 'buffer']) $(id).addEventListener('input', () => {
+  render();
+  if (id === 'token') fetchSpark(state().token);
+});
+for (const k of BD_IDS) $(`bd-${k}`).addEventListener('input', () => {
+  const total = breakdownTotal(state().bd);
+  if (total > 0) $('need').value = total;
+  render();
+});
+document.querySelectorAll('[data-need]').forEach((chip) => chip.addEventListener('click', () => {
+  $('need').value = chip.dataset.need;
+  render();
+}));
+$('compare').addEventListener('click', (event) => {
+  const pick = event.target.closest('[data-pick]')?.dataset.pick;
+  if (!pick || pick === state().token) return;
+  // Keep the same rupiah value set aside when switching token.
+  const s = state();
+  const heldIdr = heldValueIdr({ held: s.held, priceIdr: prices[s.token]?.idr || 0 });
+  const newPrice = prices[pick]?.idr || 0;
+  $('token').value = pick;
+  if (heldIdr > 0 && newPrice > 0) $('held').value = Number((heldIdr / newPrice).toFixed(6));
+  render();
+  fetchSpark(pick);
+});
+$('refresh').addEventListener('click', () => {
+  for (const k of Object.keys(sparkCache)) delete sparkCache[k];
+  fetchPrices();
+});
+$('apikey').addEventListener('change', () => {
+  try { localStorage.setItem(KEY_STORE, $('apikey').value.trim()); } catch {}
+  for (const k of Object.keys(sparkCache)) delete sparkCache[k];
+  fetchPrices();
+});
+
+restore();
+render();       // instant plan with demo rates, clearly labeled
+fetchPrices();  // then upgrade to live CoinGecko prices + 7-day chart if reachable
+</script>
+</body>
+</html>
